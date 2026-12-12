@@ -93,20 +93,24 @@ def main():
     # 主要指标重点突出（可点击：点指标即筛选下方列表）
     if "view" not in st.session_state:
         st.session_state.view = "home"
+    def goto(view_name):
+        st.session_state.view = view_name
+        st.session_state.q_input = ""
+        st.session_state.src_select = "全部来源"
     k1, k2, k3, k4 = st.columns(4)
     if k1.button(f"🟢 正在申报中\n\n**{len(open_rows)} 条**", use_container_width=True):
-        st.session_state.view = "open"
+        goto("open")
     if k2.button(f"🔴 7 天内截止\n\n**{len(urgent7)} 条**", use_container_width=True):
-        st.session_state.view = "urgent7"
+        goto("urgent7")
     if k3.button(f"🟠 30 天内截止\n\n**{len(due30)} 条**", use_container_width=True):
-        st.session_state.view = "due30"
+        goto("due30")
     if k4.button(f"🆕 近 7 天新增\n\n**{len(week_new)} 条**", use_container_width=True):
-        st.session_state.view = "new7"
+        goto("new7")
     st.caption(f"数据每日自动更新 · 最近更新 {updated_at} · 库内共 {len(rows)} 条通知（申报类 {len(apply_rows)} 条）")
     # 筛选区
     f1, f2, f3 = st.columns([3, 2, 1])
-    q = f1.text_input("🔍 搜索标题关键词", placeholder="如：人工智能 / 融资担保 / 征集")
-    src = f2.selectbox("来源", ["全部来源", "北京市科委·申报日历", "北京市经信局·政策文件"])
+    q = f1.text_input("🔍 搜索标题关键词", placeholder="如：人工智能 / 融资担保 / 征集", key="q_input")
+    src = f2.selectbox("来源", ["全部来源", "北京市科委·申报日历", "北京市经信局·政策文件"], key="src_select")
     only_open = f3.toggle("只看未截止", value=True)
     def show(r):
         if q and q not in r[0]:
