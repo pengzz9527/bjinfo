@@ -90,12 +90,18 @@ def main():
     urgent7 = [r for r in apply_rows if dl_of(r) is not None and 0 <= dl_of(r) <= 7]
     due30 = [r for r in apply_rows if dl_of(r) is not None and 0 <= dl_of(r) <= 30]
     week_new = [r for r in apply_rows if r[8] and (today - datetime.date.fromisoformat(r[8])).days <= 7]
-    # 主要指标重点突出
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("🟢 正在申报中", f"{len(open_rows)} 条", help="申报类通知中尚未截止（含截止日未提取、需看原文的）")
-    c2.metric("🔴 7 天内截止", f"{len(urgent7)} 条", help="最急：一周内关窗")
-    c3.metric("🟠 30 天内截止", f"{len(due30)} 条")
-    c4.metric("🆕 近 7 天新增", f"{len(week_new)} 条")
+    # 主要指标重点突出（可点击：点指标即筛选下方列表）
+    if "view" not in st.session_state:
+        st.session_state.view = "home"
+    k1, k2, k3, k4 = st.columns(4)
+    if k1.button(f"🟢 正在申报中\n\n**{len(open_rows)} 条**", use_container_width=True):
+        st.session_state.view = "open"
+    if k2.button(f"🔴 7 天内截止\n\n**{len(urgent7)} 条**", use_container_width=True):
+        st.session_state.view = "urgent7"
+    if k3.button(f"🟠 30 天内截止\n\n**{len(due30)} 条**", use_container_width=True):
+        st.session_state.view = "due30"
+    if k4.button(f"🆕 近 7 天新增\n\n**{len(week_new)} 条**", use_container_width=True):
+        st.session_state.view = "new7"
     st.caption(f"数据每日自动更新 · 最近更新 {updated_at} · 库内共 {len(rows)} 条通知（申报类 {len(apply_rows)} 条）")
     # 筛选区
     f1, f2, f3 = st.columns([3, 2, 1])
@@ -112,21 +118,37 @@ def main():
         return True
     def by_deadline(rs):
         return sorted(rs, key=lambda r: (dl_of(r) is None, dl_of(r) if dl_of(r) is not None else 9999))
-    st.subheader("🔥 7 天内截止 · 最急")
-    lst = [r for r in by_deadline(urgent7) if show(r)]
-    if lst:
-        for r in lst: card(r, today)
+    view = st.session_state.view
+    view_titles = {"open": "🟢 正在申报中", "urgent7": "🔥 7 天内截止 · 最急",
+                   "due30": "🟠 30 天内截止", "new7": "🆕 近 7 天新增"}
+    view_rows = {"open": open_rows, "urgent7": urgent7, "due30": due30, "new7": week_new}
+    if view in view_rows:
+        hc, bc = st.columns([4, 1])
+        hc.subheader(f"{view_titles[view]}（{len([r for r in view_rows[view] if show(r)])} 条）")
+        if bc.button("✖ 查看全部", use_container_width=True):
+            st.session_state.view = "home"
+            st.rerun()
+        lst = [r for r in by_deadline(view_rows[view]) if show(r)]
+        if lst:
+            for r in lst: card(r, today)
+        else:
+            st.info("当前筛选下没有符合的通知。")
     else:
-        st.info("当前筛选下，7 天内没有要截止的申报。")
-    st.subheader("⏰ 30 天内截止")
-    lst = [r for r in by_deadline(due30) if show(r) and dl_of(r) > 7]
-    if lst:
+        st.subheader("🔥 7 天内截止 · 最急")
+        lst = [r for r in by_deadline(urgent7) if show(r)]
+        if lst:
+            for r in lst: card(r, today)
+        else:
+            st.info("当前筛选下，7 天内没有要截止的申报。")
+        st.subheader("⏰ 30 天内截止")
+        lst = [r for r in by_deadline(due30) if show(r) and dl_of(r) > 7]
+        if lst:
+            for r in lst: card(r, today)
+        else:
+            st.info("当前筛选下，8–30 天内没有要截止的申报。")
+        st.subheader("📋 全部申报类 · 按截止日从近到远")
+        lst = [r for r in by_deadline(apply_rows) if show(r)]
         for r in lst: card(r, today)
-    else:
-        st.info("当前筛选下，8–30 天内没有要截止的申报。")
-    st.subheader("📋 全部申报类 · 按截止日从近到远")
-    lst = [r for r in by_deadline(apply_rows) if show(r)]
-    for r in lst: card(r, today)
     with st.expander("其他政策文件（非申报类）"):
         for r in [r for r in rows if not r[5] and show(r)]:
             card(r, today)
